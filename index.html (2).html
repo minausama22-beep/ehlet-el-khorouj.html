@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>رحلة الخروج</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&family=Reem+Kufi:wght@600&display=swap">
+<style>
+/* Single cinematic look: night-blue UI around a full-width animated canvas journey map. */
+:root {
+  --bg: #0B1220; --panel: #131D31; --line: #2A3B58; --fg: #F1EBDD; --muted: #A9B4C7;
+  --gold: #F2B84B; --good: #3FA877; --bad: #D5604C; --btn: #F2B84B; --btn-fg: #1B1405;
+  --t1: #5AA0F0; --t2: #4CC08C; --t3: #C08AE6; --t4: #F29A45;
+  --lv1: #3FA877; --lv2: #E0A93A; --lv3: #D5604C;
+  --font-body: "Cairo", system-ui, "Segoe UI", Tahoma, sans-serif;
+  --font-display: "Reem Kufi", "Cairo", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  direction: rtl; min-height: 100vh;
+  padding-block: 16px 32px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.app { max-width: 1000px; margin-inline: auto; display: flex; flex-direction: column; gap: 14px; }
+h1, h2 { font-family: var(--font-display); margin: 0; line-height: 1.25; text-wrap: balance; }
+[hidden] { display: none !important; }
+.btn {
+  font: inherit; font-weight: 800; border: 0; border-radius: 12px; padding: 10px 22px; min-height: 46px;
+  background: var(--btn); color: var(--btn-fg); cursor: pointer;
+}
+.btn.ghost { background: transparent; color: var(--fg); border: 2px solid var(--line); font-weight: 600; }
+.btn.good { background: var(--good); color: #fff; }
+.btn.bad { background: var(--bad); color: #fff; }
+.btn.big { width: 100%; min-height: 58px; font-size: 1.25rem; }
+.btn:focus-visible, .seg button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+kbd { font-family: inherit; font-weight: 600; background: rgba(255,255,255,.14); border-radius: 6px; padding: 0 8px; }
+
+.stage { position: relative; border-radius: 18px; overflow: hidden; background: #000; border: 1px solid var(--line); }
+canvas.scn { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.stage .title {
+  position: absolute; inset: 0 0 auto 0; padding: 18px 22px 46px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(5,8,16,.82), transparent);
+}
+.stage h1 { font-size: clamp(2rem, 8vw, 3.6rem); text-shadow: 0 2px 18px rgba(0,0,0,.6); }
+.stage p { margin: 4px 0 0; color: #E4DCC8; max-width: 50ch; text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field > b { font-weight: 800; }
+.seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.seg button {
+  font: inherit; font-weight: 600; min-width: 56px; min-height: 46px; padding: 6px 16px; border-radius: 12px;
+  border: 2px solid var(--line); background: transparent; color: var(--fg); cursor: pointer;
+}
+.seg button.on { background: var(--gold); color: var(--btn-fg); border-color: var(--gold); }
+.names { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.names input {
+  font: inherit; min-height: 46px; padding: 6px 14px; border-radius: 12px; border: 2px solid var(--tc);
+  background: #0E1729; color: var(--fg); min-width: 0; width: 100%;
+}
+.rules { margin: 0; color: var(--muted); font-size: .95rem; }
+
+.hud { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.chip { background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 8px 14px; display: flex; flex-direction: column; gap: 2px; transition: border-color .2s; min-width: 0; }
+.chip.turn { border-color: var(--tc); }
+.chip .nm { font-weight: 800; display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.dot { width: 14px; height: 14px; border-radius: 50%; background: var(--tc); flex: none; }
+.chip .st { color: var(--muted); font-size: .9rem; }
+.bar { height: 6px; border-radius: 99px; background: #0E1729; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--tc); transition: width .6s ease; }
+.msg { margin: 0; min-height: 1.8em; font-weight: 800; font-size: 1.1rem; }
+.msg.ok { color: #7BE0B0; } .msg.no { color: #FF9A86; } .msg.ev { color: var(--gold); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.hint { color: var(--muted); font-size: .95rem; }
+
+.overlay {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(3,6,14,.8);
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+.card {
+  width: min(100%, 680px); max-height: 100%; overflow: auto; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 22px; padding: 22px; display: flex; flex-direction: column; gap: 18px; outline: none;
+  box-shadow: 0 24px 70px rgba(0,0,0,.6);
+}
+.card h2 { font-size: 1.7rem; }
+.who { display: flex; align-items: center; gap: 8px; font-weight: 800; }
+.levels { display: grid; gap: 10px; }
+.lv {
+  font: inherit; text-align: right; cursor: pointer; border: 2px solid var(--lc); background: transparent; color: var(--fg);
+  border-radius: 14px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; min-height: 64px;
+}
+.lv:hover { background: rgba(255,255,255,.06); }
+.lv b { font-size: 1.25rem; color: var(--lc); }
+.lv span { color: var(--muted); }
+.lv em { margin-inline-start: auto; font-style: normal; font-weight: 800; background: var(--lc); color: #10141c; border-radius: 999px; padding: 0 14px; white-space: nowrap; }
+.qtop { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tag { font-weight: 800; font-size: .9rem; border-radius: 999px; padding: 2px 14px; background: var(--lc); color: #10141c; }
+.timer { margin-inline-start: auto; position: relative; width: 62px; height: 62px; }
+.timer svg { width: 100%; height: 100%; display: block; }
+.rbg { fill: none; stroke: var(--line); stroke-width: 5; }
+.rfg { fill: none; stroke: var(--gold); stroke-width: 5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.timer b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.timer.low .rfg { stroke: var(--bad); } .timer.low b { color: var(--bad); }
+.qtext { margin: 0; font-size: clamp(1.3rem, 4.6vw, 1.9rem); font-weight: 800; line-height: 1.6; text-wrap: balance; }
+.answer { background: #12301F; color: #C8F0D8; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.answer .l { font-weight: 600; font-size: .95rem; opacity: .85; }
+.answer .a { margin: 0; font-size: clamp(1.2rem, 4vw, 1.6rem); font-weight: 800; line-height: 1.55; }
+.answer .r { font-size: .9rem; opacity: .85; }
+.judge { display: flex; gap: 10px; flex-wrap: wrap; }
+.judge .btn { flex: 1 1 200px; font-size: 1.1rem; min-height: 54px; }
+.win { text-align: center; align-items: center; }
+.win p { margin: 0; color: var(--muted); }
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+</head>
+<body>
+<main class="app" id="app" lang="ar" dir="rtl">
+  <section id="setup">
+    <div class="stage">
+      <canvas class="scn" id="cv" width="960" height="540" aria-label="خريطة رحلة الخروج"></canvas>
+      <div class="title" id="ttl">
+        <h1>رحلة الخروج</h1>
+        <p>من أرض مصر عبر البحر والبرية إلى أسوار أريحا. جاوب صح وتقدم في الرحلة.</p>
+      </div>
+    </div>
+    <div class="panel" id="setupPanel" style="margin-top:14px">
+      <div class="field"><b>عدد الفرق</b>
+        <div class="seg" id="seg-teams" role="radiogroup" aria-label="عدد الفرق">
+          <button type="button" role="radio" data-v="2">2</button><button type="button" role="radio" data-v="3">3</button><button type="button" role="radio" data-v="4">4</button>
+        </div>
+      </div>
+      <div class="field"><b>أسماء الفرق</b><div class="names" id="names"></div></div>
+      <div class="field"><b>وقت كل سؤال (بالثواني)</b>
+        <div class="seg" id="seg-secs" role="radiogroup" aria-label="وقت السؤال">
+          <button type="button" role="radio" data-v="20">20</button><button type="button" role="radio" data-v="30">30</button><button type="button" role="radio" data-v="45">45</button><button type="button" role="radio" data-v="60">60</button>
+        </div>
+      </div>
+      <p class="rules">في كل دور الفريق يختار مستوى السؤال: سهل خطوة، متوسط خطوتين، صعب ثلاث خطوات. الإجابة الغلط تثبّت الفريق مكانه. في بعض المحطات أحداث مفاجئة. أول فريق يوصل أسوار أريحا هو الفائز.</p>
+      <button type="button" class="btn big" id="start">انطلق من مصر</button>
+    </div>
+  </section>
+
+  <section id="play" hidden>
+    <div class="row">
+      <h2>رحلة الخروج</h2>
+      <div class="row">
+        <button type="button" class="btn ghost" id="sound">الصوت: شغال</button>
+        <button type="button" class="btn ghost" id="back">الإعدادات</button>
+      </div>
+    </div>
+    <div class="stage"><canvas class="scn" id="cv2" width="960" height="540" aria-label="خريطة الرحلة"></canvas></div>
+    <div class="hud" id="hud"></div>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    <button type="button" class="btn big" id="draw">ابدأ الدور</button>
+    <span class="hint">اضغط <kbd>Enter</kbd> للبدء، وبعد السؤال <kbd>Enter</kbd> لإظهار الإجابة، وبعدها <kbd>1</kbd> صح أو <kbd>2</kbd> غلط. مفاتيح <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> لاختيار المستوى.</span>
+  </section>
+</main>
+
+<div class="overlay" id="lvov" hidden><div class="card" id="lvcard" role="dialog" aria-modal="true" aria-label="اختيار المستوى" tabindex="-1" dir="rtl" lang="ar"></div></div>
+<div class="overlay" id="qov" hidden><div class="card" id="qcard" role="dialog" aria-modal="true" aria-label="سؤال" tabindex="-1" dir="rtl" lang="ar"></div></div>
+<div class="overlay" id="wov" hidden><div class="card win" id="wcard" role="dialog" aria-modal="true" aria-label="الفائز" tabindex="-1" dir="rtl" lang="ar"></div></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<script>
+(function () {
+  "use strict";
+  /* ---------- data ---------- */
+  var STATIONS = [
+    { n: "رعمسيس", kind: "egypt" },
+    { n: "سكوت", kind: "camp" },
+    { n: "البحر الأحمر", kind: "sea" },
+    { n: "مارة", kind: "marah", ev: -1, evt: "مياه مرة وتذمر الشعب. ارجعوا خطوة." },
+    { n: "إيليم", kind: "elim", ev: 1, evt: "اثنتا عشرة عيناً وسبعون نخلة. تقدموا خطوة مجانية." },
+    { n: "رفيديم", kind: "rock", ev: -1, evt: "هجوم عماليق. ارجعوا خطوة." },
+    { n: "جبل سيناء", kind: "sinai", ev: 1, evt: "استلام الوصايا. تقدموا خطوة مجانية." },
+    { n: "قادش برنيع", kind: "kadesh", ev: -1, evt: "تقرير الجواسيس وخوف الشعب. ارجعوا خطوة." },
+    { n: "نهر الأردن", kind: "jordan" },
+    { n: "أريحا", kind: "jericho" }
+  ];
+  var N = STATIONS.length, GAP = 760, X0 = 420, WORLD = X0 * 2 + (N - 1) * GAP;
+  var LV = { 1: { n: "سهل", s: 1, c: "var(--lv1)" }, 2: { n: "متوسط", s: 2, c: "var(--lv2)" }, 3: { n: "صعب", s: 3, c: "var(--lv3)" } };
+  var QS = [
+    { l: 1, q: "من هو الذي ربّته ابنة فرعون؟", a: "موسى", r: "خروج 2: 10" },
+    { l: 1, q: "كم ضربة ضرب الله بها مصر؟", a: "عشر ضربات", r: "خروج 7 إلى 12" },
+    { l: 1, q: "ما هي الضربة العاشرة والأخيرة؟", a: "موت أبكار مصر", r: "خروج 12: 29" },
+    { l: 1, q: "بماذا لطّخ بنو إسرائيل قائمتي الباب في ليلة الفصح؟", a: "بدم خروف الفصح", r: "خروج 12: 7" },
+    { l: 1, q: "من هو أخو موسى الذي صار له فماً أمام فرعون؟", a: "هارون", r: "خروج 4: 14 و 16" },
+    { l: 1, q: "ماذا صارت عصا موسى حين ألقاها أمام الله؟", a: "حية", r: "خروج 4: 3" },
+    { l: 1, q: "ما هو الطعام الذي أعطاه الله للشعب في البرية؟", a: "المنّ والسلوى", r: "خروج 16" },
+    { l: 1, q: "ما هي أول ضربة ضرب بها الله مصر؟", a: "تحوّل ماء النيل إلى دم", r: "خروج 7: 20" },
+    { l: 2, q: "من أين ناداه الله حين دعاه ليحرر شعبه؟", a: "من العليقة المتقدة بالنار في جبل حوريب", r: "خروج 3: 1 و 2" },
+    { l: 2, q: "ما اسم زوجة موسى وأبوها؟", a: "صفورة، وأبوها يثرون كاهن مديان", r: "خروج 2: 21" },
+    { l: 2, q: "كم سنة أقام بنو إسرائيل في مصر؟", a: "430 سنة", r: "خروج 12: 40" },
+    { l: 2, q: "ماذا فعل موسى ليحلو ماء مارة المرّ؟", a: "طرح فيه شجرة أراه الرب إياها فصار عذباً", r: "خروج 15: 25" },
+    { l: 2, q: "كم عين ماء وكم نخلة كانت في إيليم؟", a: "اثنتا عشرة عيناً وسبعون نخلة", r: "خروج 15: 27" },
+    { l: 2, q: "من هما الرجلان اللذان سندا يدي موسى في رفيديم؟", a: "هارون وحور", r: "خروج 17: 12" },
+    { l: 2, q: "من هو حمو موسى الذي أشار عليه بتعيين قضاة للشعب؟", a: "يثرون", r: "خروج 18: 17 إلى 23" },
+    { l: 2, q: "من الذي صنع العجل الذهبي بطلب الشعب؟", a: "هارون", r: "خروج 32: 1 إلى 4" },
+    { l: 2, q: "من هو الفنان الذي ملأه الله بروح الحكمة لبناء خيمة الاجتماع؟", a: "بصلئيل بن أوري", r: "خروج 31: 2 و 3" },
+    { l: 2, q: "ما هي الوصية الأولى من الوصايا العشر؟", a: "لا يكن لك آلهة أخرى أمامي", r: "خروج 20: 3" },
+    { l: 2, q: "ما هو معنى اسم موسى؟", a: "المنتشَل من الماء", r: "خروج 2: 10" },
+    { l: 2, q: "من هي أخت موسى التي أخذت الدف بعد عبور البحر؟", a: "مريم النبية", r: "خروج 15: 20" },
+    { l: 3, q: "كم كان عمر موسى حين كلّم فرعون؟ وكم كان عمر هارون؟", a: "موسى 80 سنة وهارون 83 سنة", r: "خروج 7: 7" },
+    { l: 3, q: "كم عدد الرجال الماشين الذين خرجوا من مصر، ما عدا الأولاد؟", a: "نحو ستمائة ألف", r: "خروج 12: 37" },
+    { l: 3, q: "ما اسم ابن موسى الأول وماذا يعني؟", a: "جرشوم، ومعناه غريب", r: "خروج 2: 22" },
+    { l: 3, q: "كم يوماً وليلة بقي موسى على الجبل في المرة الأولى؟", a: "أربعين يوماً وأربعين ليلة", r: "خروج 24: 18" },
+    { l: 3, q: "أي جبل مات عليه موسى؟ ومن خلفه؟", a: "جبل نبو، وخلفه يشوع بن نون", r: "تثنية 34: 1 و يشوع 1" },
+    { l: 3, q: "من هما الجاسوسان اللذان أتيا بتقرير حسن عن الأرض؟", a: "يشوع بن نون وكالب بن يفنة", r: "عدد 14: 6 إلى 9" },
+    { l: 3, q: "ما الذي صنعه موسى لشفاء الشعب من لدغ الحيات؟ وبماذا قارنه الرب يسوع؟", a: "حية نحاسية على راية، وشبّهها المسيح برفعه على الصليب", r: "عدد 21: 9 و يوحنا 3: 14" },
+    { l: 3, q: "كم مرة دار الشعب حول أريحا في اليوم السابع؟", a: "سبع مرات", r: "يشوع 6: 15" },
+    { l: 3, q: "من هي المرأة التي أخفت الجاسوسين في أريحا؟", a: "راحاب", r: "يشوع 2: 4" },
+    { l: 3, q: "كم حجراً أخذوا من وسط الأردن؟ ولماذا؟", a: "اثنا عشر حجراً، تذكاراً لعبور الأردن", r: "يشوع 4: 3 و 7" },
+    { l: 3, q: "في أي يوم من الشهر الأول يُذبح خروف الفصح؟", a: "اليوم الرابع عشر", r: "خروج 12: 6" },
+    { l: 3, q: "ماذا كان داخل تابوت العهد؟", a: "لوحا الشريعة (وعصا هارون وجرة المنّ حسب العبرانيين)", r: "تثنية 10: 5 و عبرانيين 9: 4" },
+    { l: 3, q: "ماذا كان رمز حضور الله الذي قاد الشعب نهاراً وليلاً؟", a: "عمود سحاب نهاراً وعمود نار ليلاً", r: "خروج 13: 21" }
+  ];
+  var ADV = ["الرحلة بتبدأ!", "بالتوفيق!", "اللي يتعب يوصل!"];
+  var NAMES = ["الفريق الأول", "الفريق الثاني", "الفريق الثالث", "الفريق الرابع"];
+  var COL = ["#5AA0F0", "#4CC08C", "#C08AE6", "#F29A45"];
+  var RING = 163.36;
+
+  /* ---------- helpers ---------- */
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function hex(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  function mix(c1, c2, t) { var a = hex(c1), b = hex(c2); return "rgb(" + Math.round(lerp(a[0], b[0], t)) + "," + Math.round(lerp(a[1], b[1], t)) + "," + Math.round(lerp(a[2], b[2], t)) + ")"; }
+  function rnd(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  var $ = function (id) { return document.getElementById(id); };
+  function stX(i) { return X0 + i * GAP; }
+
+  var SKY = [
+    [0, "#2A1B4D", "#F4905A"], [0.18, "#3F8FD2", "#BFE4F5"], [0.5, "#2F86D0", "#CFEAF7"],
+    [0.74, "#3A2A66", "#F2994A"], [0.9, "#050A1C", "#142A4C"], [1, "#3A2A66", "#F6A25E"]
+  ];
+  function skyAt(d) {
+    for (var i = 1; i < SKY.length; i++) {
+      if (d <= SKY[i][0]) {
+        var a = SKY[i - 1], b = SKY[i], t = (d - a[0]) / (b[0] - a[0]);
+        return [mix(a[1], b[1], t), mix(a[2], b[2], t)];
+      }
+    }
+    return [SKY[5][1], SKY[5][2]];
+  }
+
+  /* ---------- state ---------- */
+  var cfg = { teams: 3, secs: 30, sound: true };
+  var names = NAMES.slice();
+  var teams = [], turn = 0, deck = [], cur = null, stage = 0, openedAt = 0, curLevel = 1, busy = false, over = false;
+  var cam = 0, camT = 0, T = 0, seaO = 0, jorO = 0, jerC = 0, flash = 0, parts = [];
+  var mode = "setup";
+  var cvs = { setup: $("cv"), play: $("cv2") };
+  var ctxs = {};
+  ["setup", "play"].forEach(function (k) {
+    cvs[k].width = 1920; cvs[k].height = 1080;
+    ctxs[k] = cvs[k].getContext("2d");
+    ctxs[k].setTransform(2, 0, 0, 2, 0, 0);
+  });
+  var GY = 410;
+
+  /* ---------- scenery ---------- */
+  function ridge(c, par, base, amp, seed, col, freq, haze, sk) {
+    c.beginPath(); c.moveTo(0, 540);
+    for (var x = 0; x <= 966; x += 6) {
+      var wx = cam * par + x;
+      var y = base - (Math.sin(wx * freq + seed) * amp + Math.sin(wx * freq * 2.3 + seed * 2) * amp * 0.5 + Math.sin(wx * freq * 5.1 + seed * 3) * amp * 0.2);
+      c.lineTo(x, y);
+    }
+    c.lineTo(966, 540); c.closePath();
+    c.fillStyle = mix(col, sk[1], haze); c.fill();
+  }
+  function palm(c, x, y, s, t) {
+    c.strokeStyle = "#5B3A1E"; c.lineWidth = 5 * s; c.lineCap = "round";
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 8 * s, y - 40 * s, x + 4 * s, y - 80 * s); c.stroke();
+    c.strokeStyle = "#2E7A3F"; c.lineWidth = 3.4 * s;
+    for (var i = 0; i < 7; i++) {
+      var a = -Math.PI * 0.95 + i * (Math.PI * 0.9 / 6) + Math.sin(t * 1.4 + i) * 0.04;
+      c.beginPath(); c.moveTo(x + 4 * s, y - 80 * s);
+      c.quadraticCurveTo(x + 4 * s + Math.cos(a) * 28 * s, y - 80 * s + Math.sin(a) * 28 * s - 6 * s, x + 4 * s + Math.cos(a) * 46 * s, y - 80 * s + Math.sin(a) * 30 * s + 18 * s);
+      c.stroke();
+    }
+  }
+  function tent(c, x, y, w, h, col) {
+    c.fillStyle = col; c.beginPath(); c.moveTo(x - w / 2, y); c.lineTo(x, y - h); c.lineTo(x + w / 2, y); c.closePath(); c.fill();
+    c.fillStyle = "rgba(0,0,0,.35)"; c.beginPath(); c.moveTo(x, y - h); c.lineTo(x + w / 2, y); c.lineTo(x + w * 0.08, y); c.closePath(); c.fill();
+  }
+  function fire(c, x, y, s, t) {
+    var g = c.createRadialGradient(x, y - 10 * s, 2, x, y - 10 * s, 60 * s);
+    g.addColorStop(0, "rgba(255,190,80,.55)"); g.addColorStop(1, "rgba(255,140,40,0)");
+    c.fillStyle = g; c.fillRect(x - 70 * s, y - 80 * s, 140 * s, 110 * s);
+    for (var i = 0; i < 3; i++) {
+      var h = (22 + Math.sin(t * 9 + i * 2) * 6) * s * (1 - i * 0.25);
+      c.fillStyle = ["#F26B21", "#F8A53A", "#FFE08A"][i];
+      c.beginPath(); c.moveTo(x - 9 * s * (1 - i * .25), y); c.quadraticCurveTo(x, y - h * 1.6, x + 9 * s * (1 - i * .25), y); c.closePath(); c.fill();
+    }
+  }
+  function water(c, x1, x2, yTop, yBot, h, t, a) {
+    if (h <= 1) { return; }
+    var g = c.createLinearGradient(0, yBot - h, 0, yBot);
+    g.addColorStop(0, "rgba(120,200,235," + a + ")"); g.addColorStop(1, "rgba(20,90,150," + a + ")");
+    c.fillStyle = g; c.beginPath(); c.moveTo(x1, yBot);
+    for (var x = x1; x <= x2; x += 8) { c.lineTo(x, yBot - h + Math.sin(x * 0.05 + t * 3) * 4 + Math.sin(x * 0.13 - t * 2) * 2); }
+    c.lineTo(x2, yBot); c.closePath(); c.fill();
+    c.strokeStyle = "rgba(255,255,255," + 0.35 * a + ")"; c.lineWidth = 1.5;
+    for (var k = 0; k < 7; k++) {
+      var yy = yBot - h + 20 + rnd(k + x1) * (h - 24);
+      c.beginPath(); c.moveTo(x1 + 20 + rnd(k * 3) * (x2 - x1 - 80), yy); c.lineTo(x1 + 60 + rnd(k * 3) * (x2 - x1 - 80), yy); c.stroke();
+    }
+  }
+  function drawStation(c, i, sx, sk) {
+    var s = STATIONS[i], gy = GY, k = s.kind, t = T;
+    if (k === "egypt") {
+      c.fillStyle = "#D8B572"; c.beginPath(); c.moveTo(sx - 330, gy); c.lineTo(sx - 190, gy - 190); c.lineTo(sx - 40, gy); c.fill();
+      c.fillStyle = "rgba(0,0,0,.25)"; c.beginPath(); c.moveTo(sx - 190, gy - 190); c.lineTo(sx - 40, gy); c.lineTo(sx - 120, gy); c.fill();
+      c.fillStyle = "#C9A262"; c.beginPath(); c.moveTo(sx - 520, gy); c.lineTo(sx - 420, gy - 120); c.lineTo(sx - 320, gy); c.fill();
+      for (var b = 0; b < 3; b++) { c.fillStyle = b % 2 ? "#9B6A3A" : "#AA7743"; c.fillRect(sx + 40 + b * 78, gy - 70 - (b === 1 ? 20 : 0), 70, 70 + (b === 1 ? 20 : 0)); c.fillStyle = "#3A2610"; c.fillRect(sx + 60 + b * 78, gy - 34, 28, 34); }
+      c.fillStyle = "#C79A5A"; c.fillRect(sx + 300, gy - 150, 18, 150); c.beginPath(); c.moveTo(sx + 300, gy - 150); c.lineTo(sx + 309, gy - 175); c.lineTo(sx + 318, gy - 150); c.fill();
+    } else if (k === "camp") {
+      var cl = ["#8A5A3A", "#B07A4A", "#6F4A32", "#A06B3F", "#7D5538"];
+      for (var j = 0; j < 5; j++) { tent(c, sx - 240 + j * 120, gy - (j % 2) * 10, 110, 70 + (j % 3) * 8, cl[j]); }
+      fire(c, sx, gy + 8, 1, t);
+    } else if (k === "sea") {
+      var sea = seaO, A = 560;
+      c.fillStyle = "#6B5232"; c.fillRect(sx - A, gy, A * 2, 130);
+      if (sea > 0.02) { c.fillStyle = "#8C6E45"; c.fillRect(sx - 140, gy, 280, 130); }
+      if (sea < 0.98) {
+        var sa = 1 - sea * 0.95, wg = c.createLinearGradient(0, gy, 0, 540);
+        wg.addColorStop(0, "rgba(110,195,235," + sa + ")"); wg.addColorStop(1, "rgba(18,80,140," + sa + ")");
+        c.fillStyle = wg; c.beginPath(); c.moveTo(sx - A, 540); c.lineTo(sx - A - 110, gy + 4);
+        for (var wx2 = sx - A - 110; wx2 <= sx + A + 110; wx2 += 10) { c.lineTo(wx2, gy + 4 + Math.sin(wx2 * 0.05 + t * 3) * 3); }
+        c.lineTo(sx + A, 540); c.closePath(); c.fill();
+      }
+      var h = 270 * sea;
+      water(c, sx - A, sx - 130, gy, gy, h, t, 0.95);
+      water(c, sx + 130, sx + A, gy, gy, h, t + 1.7, 0.95);
+      if (sea > 0.1) {
+        c.fillStyle = "rgba(255,255,255,.12)";
+        c.fillRect(sx - 132, gy - h, 6, h); c.fillRect(sx + 126, gy - h, 6, h);
+      }
+    } else if (k === "marah") {
+      c.fillStyle = "#2E4A3A"; c.beginPath(); c.ellipse(sx, gy + 34, 190, 22, 0, 0, 7); c.fill();
+      c.fillStyle = "#3C6A4E"; c.beginPath(); c.ellipse(sx, gy + 30, 170, 16, 0, 0, 7); c.fill();
+      c.strokeStyle = "#4A3220"; c.lineWidth = 8; c.lineCap = "round"; c.beginPath(); c.moveTo(sx - 230, gy); c.lineTo(sx - 230, gy - 110); c.stroke();
+      c.lineWidth = 4; c.beginPath(); c.moveTo(sx - 230, gy - 80); c.lineTo(sx - 270, gy - 120); c.moveTo(sx - 230, gy - 95); c.lineTo(sx - 190, gy - 140); c.stroke();
+    } else if (k === "elim") {
+      c.fillStyle = "rgba(60,160,210,.85)"; c.beginPath(); c.ellipse(sx, gy + 30, 200, 20, 0, 0, 7); c.fill();
+      for (var p = 0; p < 6; p++) { palm(c, sx - 270 + p * 110 + (p % 2) * 20, gy + (p % 2) * 8, 1 + (p % 3) * 0.12, t); }
+    } else if (k === "rock") {
+      c.fillStyle = "#8A6A4E"; c.beginPath(); c.moveTo(sx - 140, gy); c.lineTo(sx - 110, gy - 120); c.lineTo(sx - 30, gy - 170); c.lineTo(sx + 70, gy - 140); c.lineTo(sx + 130, gy); c.fill();
+      c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.moveTo(sx - 30, gy - 170); c.lineTo(sx + 70, gy - 140); c.lineTo(sx + 130, gy); c.lineTo(sx + 20, gy); c.fill();
+      c.fillStyle = "rgba(90,170,220,.85)"; c.beginPath(); c.moveTo(sx + 10, gy - 100); c.quadraticCurveTo(sx + 30, gy - 40, sx + 50, gy); c.lineTo(sx + 80, gy); c.quadraticCurveTo(sx + 60, gy - 50, sx + 32, gy - 100); c.fill();
+      for (var q = 0; q < 3; q++) { tent(c, sx + 230 + q * 90, gy, 80, 52, "#7A5638"); }
+    } else if (k === "sinai") {
+      var mg = c.createLinearGradient(0, gy - 360, 0, gy);
+      mg.addColorStop(0, "#6D5B52"); mg.addColorStop(1, "#3B2E2B");
+      c.fillStyle = mg; c.beginPath(); c.moveTo(sx - 420, gy); c.lineTo(sx - 170, gy - 190); c.lineTo(sx - 60, gy - 340); c.lineTo(sx + 40, gy - 360); c.lineTo(sx + 170, gy - 230); c.lineTo(sx + 430, gy); c.fill();
+      c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.moveTo(sx + 40, gy - 360); c.lineTo(sx + 170, gy - 230); c.lineTo(sx + 430, gy); c.lineTo(sx + 60, gy); c.fill();
+      var gl = c.createRadialGradient(sx - 10, gy - 350, 4, sx - 10, gy - 350, 130 + Math.sin(t * 6) * 12);
+      gl.addColorStop(0, "rgba(255,200,90,.9)"); gl.addColorStop(1, "rgba(255,120,30,0)");
+      c.fillStyle = gl; c.fillRect(sx - 160, gy - 500, 300, 300);
+      c.fillStyle = "rgba(60,50,56,.8)";
+      for (var m = 0; m < 5; m++) { c.beginPath(); c.arc(sx - 60 + m * 28, gy - 372 - (m % 2) * 18 - Math.sin(t * 2 + m) * 4, 28, 0, 7); c.fill(); }
+      for (var u = 0; u < 6; u++) { tent(c, sx + 300 + u * 70, gy, 64, 44, "#6B4A32"); }
+    } else if (k === "kadesh") {
+      var rg = c.createLinearGradient(0, gy - 240, 0, gy);
+      rg.addColorStop(0, "#B5694A"); rg.addColorStop(1, "#7E4632");
+      c.fillStyle = rg; c.beginPath(); c.moveTo(sx - 400, gy); c.lineTo(sx - 380, gy - 160); c.lineTo(sx - 250, gy - 200); c.lineTo(sx - 120, gy - 170); c.lineTo(sx - 60, gy - 230); c.lineTo(sx + 120, gy - 200); c.lineTo(sx + 160, gy); c.fill();
+      c.fillStyle = "rgba(0,0,0,.4)"; c.beginPath(); c.ellipse(sx - 220, gy - 20, 44, 62, 0, 0, 7); c.fill();
+      palm(c, sx + 260, gy, 0.9, t); palm(c, sx + 340, gy + 6, 0.8, t);
+    } else if (k === "jordan") {
+      var o = jorO, A2 = 400;
+      c.fillStyle = "#6B5232"; c.fillRect(sx - A2, gy, A2 * 2, 130);
+      if (o > 0.02) { c.fillStyle = "#8C6E45"; c.fillRect(sx - 110, gy, 220, 130); }
+      water(c, sx - A2, sx + A2, gy, 540, 120 * (1 - o) + 6, t, 0.95 - o * 0.9);
+      water(c, sx - A2, sx - 110, gy, gy, 130 * o, t, 0.9);
+      water(c, sx + 110, sx + A2, gy, gy, 130 * o, t + 1.3, 0.9);
+      for (var r = 0; r < 12; r++) { c.fillStyle = r % 2 ? "#8E9A6A" : "#7E8A5C"; c.beginPath(); c.arc(sx - 520 + r * 18, gy + 4, 14, Math.PI, 0); c.fill(); c.beginPath(); c.arc(sx + 330 + r * 16, gy + 4, 13, Math.PI, 0); c.fill(); }
+    } else if (k === "jericho") {
+      var W = 560, H = 190, bw = 40, bh = 21, cols = W / bw, rows = Math.ceil(H / bh), cc = jerC;
+      palm(c, sx - 400, gy, 1.1, t); palm(c, sx - 340, gy + 4, 0.9, t);
+      for (var ry = 0; ry < rows; ry++) {
+        for (var rx = 0; rx < cols; rx++) {
+          var id = ry * 31 + rx, fall = cc * cc * (rows - ry < 3 ? 40 : 260 + rnd(id) * 160), rot = (rnd(id + 7) - 0.5) * 6 * cc;
+          var bx = sx - W / 2 + rx * bw + (rnd(id + 3) - 0.5) * 70 * cc, by = gy - (ry + 1) * bh + fall;
+          if (by > gy + 6) { by = gy + 6 - rnd(id) * 8; }
+          c.save(); c.translate(bx + bw / 2, by + bh / 2); c.rotate(rot);
+          c.fillStyle = (rx + ry) % 2 ? "#C9A57A" : "#B98F63"; c.fillRect(-bw / 2, -bh / 2, bw - 2, bh - 2); c.restore();
+        }
+      }
+      if (cc < 0.5) { for (var tw = 0; tw < 2; tw++) { var txx = sx - W / 2 - 18 + tw * (W - 40); c.fillStyle = "#B7895C"; c.fillRect(txx, gy - H - 60 + cc * 200, 58, 60); for (var cr = 0; cr < 3; cr++) { c.fillRect(txx + cr * 22, gy - H - 76 + cc * 200, 14, 16); } } }
+    }
+    /* sign */
+    c.save(); c.direction = "rtl"; c.textAlign = "center";
+    c.font = "800 20px Cairo, sans-serif";
+    var tw2 = c.measureText(s.n).width + 34, sy = gy + 78;
+    c.fillStyle = "rgba(20,14,8,.78)"; c.beginPath();
+    if (c.roundRect) { c.roundRect(sx - tw2 / 2, sy - 22, tw2, 34, 10); } else { c.rect(sx - tw2 / 2, sy - 22, tw2, 34); }
+    c.fill(); c.strokeStyle = "#F2B84B"; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = "#FBE9B7"; c.fillText(s.n, sx, sy + 2); c.restore();
+  }
+
+  function figure(c, x, y, col, walking, label) {
+    var bob = walking ? Math.abs(Math.sin(T * 11)) * 3 : 0, sw = walking ? Math.sin(T * 11) * 0.25 : 0;
+    c.fillStyle = "rgba(0,0,0,.32)"; c.beginPath(); c.ellipse(x, y + 2, 15, 5, 0, 0, 7); c.fill();
+    c.save(); c.translate(x, y - bob);
+    c.strokeStyle = "#6B4A2A"; c.lineWidth = 3; c.lineCap = "round";
+    c.beginPath(); c.moveTo(16, 0); c.lineTo(14 + sw * 20, -58); c.stroke();
+    c.fillStyle = col; c.beginPath(); c.moveTo(-13, 0); c.lineTo(-7, -42); c.lineTo(7, -42); c.lineTo(13, 0); c.closePath(); c.fill();
+    c.fillStyle = "rgba(255,255,255,.28)"; c.fillRect(-9, -26, 18, 4);
+    c.fillStyle = "#E7B98A"; c.beginPath(); c.arc(0, -50, 9, 0, 7); c.fill();
+    c.fillStyle = col; c.beginPath(); c.arc(0, -52, 10, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+    c.restore();
+    if (label) {
+      c.save(); c.direction = "rtl"; c.textAlign = "center"; c.font = "800 15px Cairo, sans-serif";
+      var w = c.measureText(label).width + 20;
+      c.fillStyle = col; c.beginPath();
+      if (c.roundRect) { c.roundRect(x - w / 2, y - 98, w, 24, 8); } else { c.rect(x - w / 2, y - 98, w, 24); }
+      c.fill(); c.fillStyle = "#0B1220"; c.fillText(label, x, y - 81); c.restore();
+    }
+  }
+
+  function render(c) {
+    var d = clamp(cam / (WORLD - 960), 0, 1), sk = skyAt(d);
+    var night = clamp(1 - Math.abs(d - 0.9) / 0.14, 0, 1);
+    var g = c.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, sk[0]); g.addColorStop(1, sk[1]);
+    c.fillStyle = g; c.fillRect(0, 0, 960, 540);
+    if (night > 0.02) {
+      for (var i = 0; i < 90; i++) {
+        c.fillStyle = "rgba(255,255,255," + (night * (0.35 + 0.65 * Math.abs(Math.sin(T * 1.5 + i)))) + ")";
+        c.fillRect(rnd(i) * 960, rnd(i + 99) * 300, 1.8, 1.8);
+      }
+      c.fillStyle = "rgba(245,240,215," + night + ")"; c.beginPath(); c.arc(720, 110, 30, 0, 7); c.fill();
+      c.fillStyle = mix("#050A1C", "#142A4C", 0.3); c.beginPath(); c.arc(732, 104, 28, 0, 7); c.globalAlpha = night * 0.9; c.fill(); c.globalAlpha = 1;
+    }
+    if (d < 0.86) {
+      var f = d / 0.86, sxp = 100 + f * 760, syp = 360 - Math.sin(f * Math.PI) * 260;
+      var sg = c.createRadialGradient(sxp, syp, 6, sxp, syp, 130); sg.addColorStop(0, "rgba(255,240,190,.95)"); sg.addColorStop(0.25, "rgba(255,210,120,.35)"); sg.addColorStop(1, "rgba(255,200,100,0)");
+      c.fillStyle = sg; c.fillRect(sxp - 140, syp - 140, 280, 280);
+      c.fillStyle = "#FFF3C6"; c.beginPath(); c.arc(sxp, syp, 24, 0, 7); c.fill();
+    }
+    c.fillStyle = "rgba(255,255,255," + (0.5 - night * 0.4) + ")";
+    for (var k = 0; k < 6; k++) {
+      var cxp = ((rnd(k + 5) * 1400 - cam * 0.08 + T * 6 * (0.4 + rnd(k))) % 1300 + 1300) % 1300 - 170;
+      c.beginPath(); c.ellipse(cxp, 70 + rnd(k + 9) * 120, 80 + rnd(k) * 50, 16, 0, 0, 7); c.ellipse(cxp + 40, 62 + rnd(k + 9) * 120, 50, 18, 0, 0, 7); c.fill();
+    }
+    ridge(c, 0.12, 330, 55, 1.3, "#7C6A8A", 0.004, 0.62, sk);
+    ridge(c, 0.3, 375, 38, 4.1, "#A4744F", 0.006, 0.35, sk);
+    ridge(c, 0.6, 405, 20, 7.7, "#D2A66A", 0.01, 0.12, sk);
+    var gg = c.createLinearGradient(0, GY, 0, 540); gg.addColorStop(0, "#DDB77E"); gg.addColorStop(1, "#8F6A41");
+    c.fillStyle = gg; c.fillRect(0, GY, 960, 130);
+    c.fillStyle = "rgba(255,238,200,.16)"; c.fillRect(0, GY + 14, 960, 40);
+    c.fillStyle = "rgba(90,60,30,.35)";
+    for (var p = 0; p < 40; p++) { c.fillRect(((rnd(p) * 7700 - cam * 1.0) % 1100 + 1100) % 1100 - 70, GY + 22 + rnd(p + 4) * 90, 5 + rnd(p) * 8, 3); }
+    for (var s = 0; s < N; s++) { var sxs = stX(s) - cam; if (sxs > -720 && sxs < 1680) { drawStation(c, s, sxs, sk); } }
+    var order = teams.map(function (t, i) { return i; }).sort(function (a, b) { return a - b; });
+    var lead = teams[turn];
+    if (lead && mode === "play") {
+      var px = lead.px - cam + 110;
+      var fl = 0.55 + night * 0.45;
+      c.save(); c.globalAlpha = fl;
+      if (night > 0.35) {
+        var fg = c.createLinearGradient(0, 110, 0, GY); fg.addColorStop(0, "rgba(255,240,170,.9)"); fg.addColorStop(0.5, "rgba(255,150,40,.85)"); fg.addColorStop(1, "rgba(255,90,20,.2)");
+        c.fillStyle = fg; c.beginPath(); c.moveTo(px - 22, GY);
+        for (var y = GY; y >= 120; y -= 10) { c.lineTo(px - 14 - (GY - y) * 0.03 + Math.sin(T * 8 + y * 0.1) * 5, y); }
+        for (var y2 = 120; y2 <= GY; y2 += 10) { c.lineTo(px + 14 + (GY - y2) * 0.03 + Math.sin(T * 7 + y2 * 0.1) * 5, y2); }
+        c.closePath(); c.fill();
+      } else {
+        for (var q = 0; q < 14; q++) {
+          var yy = GY - q * 22, rr = 20 + Math.sin(q + T * 0.8) * 4 + (q > 8 ? (q - 8) * 4 : 0);
+          c.fillStyle = "rgba(" + (250 - q * 4) + "," + (250 - q * 4) + "," + (255 - q * 3) + ",.85)";
+          c.beginPath(); c.arc(px + Math.sin(q * 0.7 + T) * 6, yy, rr, 0, 7); c.fill();
+        }
+      }
+      c.restore();
+    }
+    order.forEach(function (i) {
+      var t = teams[i];
+      figure(c, t.px - cam, GY + 20 + i * 12, COL[i], t.moving, i === turn && mode === "play" ? t.name : "");
+    });
+    parts.forEach(function (q) {
+      c.globalAlpha = clamp(q.life, 0, 1); c.fillStyle = q.col; c.beginPath(); c.arc(q.x - cam, q.y, q.s, 0, 7); c.fill();
+    });
+    c.globalAlpha = 1;
+    if (night > 0.02) { c.fillStyle = "rgba(4,8,26," + night * 0.42 + ")"; c.fillRect(0, 0, 960, 540); }
+    if (flash > 0) { c.fillStyle = "rgba(255,255,255," + flash * 0.5 + ")"; c.fillRect(0, 0, 960, 540); }
+    var vg = c.createRadialGradient(480, 270, 260, 480, 270, 620); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.5)");
+    c.fillStyle = vg; c.fillRect(0, 0, 960, 540);
+  }
+
+  /* ---------- sound ---------- */
+  var ac = null;
+  function tone(f, d, type, delay, vol) {
+    if (!cfg.sound) { return; }
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      var t = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.05);
+    } catch (e) { /* no audio */ }
+  }
+  var sfx = {
+    good: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.25, "triangle", i * 0.09); }); },
+    bad: function () { tone(220, 0.35, "sawtooth", 0, 0.08); tone(165, 0.45, "sawtooth", 0.18, 0.08); },
+    ev: function () { tone(392, 0.2, "square", 0, 0.07); tone(523, 0.3, "square", 0.15, 0.07); },
+    tick: function () { tone(880, 0.08, "square", 0, 0.05); },
+    pick: function () { tone(660, 0.12, "triangle", 0, 0.1); },
+    horn: function () { [196, 196, 262, 330, 392, 523].forEach(function (f, i) { tone(f, 0.45, "sawtooth", i * 0.2, 0.09); }); }
+  };
+
+  /* ---------- confetti (fx canvas) ---------- */
+  var fx = $("fx"), fc = fx.getContext("2d"), cf = [], raf = 0;
+  function confetti() {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { return; }
+    fx.width = window.innerWidth; fx.height = window.innerHeight;
+    var cols = ["#F2B84B", "#E4572E", "#3FA7D6", "#59C27A", "#B07CC6", "#FFFFFF"];
+    cf = [];
+    for (var i = 0; i < 180; i++) { cf.push({ x: Math.random() * fx.width, y: -20 - Math.random() * fx.height * 0.6, vx: (Math.random() - 0.5) * 2, vy: 2 + Math.random() * 3, s: 6 + Math.random() * 8, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, c: cols[i % cols.length] }); }
+    cancelAnimationFrame(raf);
+    (function step() {
+      fc.clearRect(0, 0, fx.width, fx.height);
+      cf.forEach(function (p) { p.x += p.vx; p.y += p.vy; p.r += p.vr; fc.save(); fc.translate(p.x, p.y); fc.rotate(p.r); fc.fillStyle = p.c; fc.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.6); fc.restore(); });
+      cf = cf.filter(function (p) { return p.y < fx.height + 20; });
+      if (cf.length) { raf = requestAnimationFrame(step); } else { fc.clearRect(0, 0, fx.width, fx.height); }
+    })();
+  }
+
+  /* ---------- update loop ---------- */
+  var pending = null, last = 0;
+  function tx(i, pos) { return stX(pos) - 70 + i * 40; }
+  function spawn(x, y, n, col, spd) {
+    for (var i = 0; i < n; i++) { parts.push({ x: x, y: y, vx: (Math.random() - 0.5) * spd, vy: -Math.random() * spd, life: 1, col: col, s: 1.5 + Math.random() * 3 }); }
+  }
+  function frame(ts) {
+    var dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts; T += dt;
+    var L = WORLD - 960;
+    if (mode === "play" && teams.length) {
+      var tt = teams[turn]; camT = clamp(tt.px - 340, 0, L);
+      cam += (camT - cam) * Math.min(1, dt * 2.6);
+    } else { var m = (T * 70 + 900) % (2 * L); cam = m < L ? m : 2 * L - m; }
+    var anyMoving = false, seaT = 0, jorT = 0;
+    teams.forEach(function (t, i) {
+      var dx = t.tx - t.px; t.moving = Math.abs(dx) > 2;
+      if (t.moving) {
+        anyMoving = true; t.px += Math.sign(dx) * Math.min(Math.abs(dx), 230 * dt);
+        if (Math.random() < 0.5) { spawn(t.px, GY + 24 + i * 12, 1, "rgba(220,190,140,.8)", 24); }
+      }
+      if (t.px > stX(2) - 250) { seaT = 1; }
+      if (t.px > stX(8) - 200) { jorT = 1; }
+    });
+    seaO += (seaT - seaO) * Math.min(1, dt * 1.4); jorO += (jorT - jorO) * Math.min(1, dt * 1.4);
+    if (over) { jerC = Math.min(1, jerC + dt * 0.45); } else { jerC = 0; }
+    flash = Math.max(0, flash - dt * 2);
+    parts.forEach(function (q) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 90 * dt; q.life -= dt * 0.9; });
+    parts = parts.filter(function (q) { return q.life > 0; });
+    if (pending && !anyMoving) { var cb = pending; pending = null; setTimeout(cb, 350); }
+    render(ctxs[mode === "play" ? "play" : "setup"]);
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- UI ---------- */
+  var app = $("app"), msg = $("msg"), drawBtn = $("draw");
+  var lvov = $("lvov"), lvcard = $("lvcard"), qov = $("qov"), qcard = $("qcard"), wov = $("wov"), wcard = $("wcard");
+  var timerId = null, left = 0, lastTick = -1, backTimer = null;
+  var decks = { 1: [], 2: [], 3: [] };
+
+  function say(t, c) { msg.textContent = t; msg.className = "msg " + (c || ""); }
+
+  function seg(id, key, after) {
+    var btns = Array.prototype.slice.call($(id).querySelectorAll("button"));
+    function paint() { btns.forEach(function (b) { var on = Number(b.dataset.v) === cfg[key]; b.classList.toggle("on", on); b.setAttribute("aria-checked", on ? "true" : "false"); }); }
+    btns.forEach(function (b) { b.addEventListener("click", function () { cfg[key] = Number(b.dataset.v); paint(); if (after) { after(); } }); });
+    paint();
+  }
+  function renderNames() {
+    var box = $("names"); box.textContent = "";
+    for (var i = 0; i < cfg.teams; i++) {
+      (function (k) {
+        var inp = document.createElement("input");
+        inp.type = "text"; inp.id = "team-name-" + k; inp.maxLength = 22; inp.value = names[k];
+        inp.setAttribute("aria-label", "اسم الفريق " + (k + 1)); inp.style.setProperty("--tc", COL[k]);
+        inp.addEventListener("input", function () { names[k] = inp.value; });
+        box.appendChild(inp);
+      })(i);
+    }
+  }
+  function showSetup() {
+    stopTimer(); $("play").hidden = true; $("setup").hidden = false; mode = "setup"; teams = []; over = false; pending = null;
+    lvov.hidden = qov.hidden = wov.hidden = true; app.inert = false; window.scrollTo(0, 0);
+  }
+
+  function hud() {
+    var box = $("hud"); box.textContent = "";
+    teams.forEach(function (t, i) {
+      var el = document.createElement("div");
+      el.className = "chip" + (i === turn ? " turn" : ""); el.style.setProperty("--tc", COL[i]);
+      el.innerHTML = '<span class="nm"><i class="dot"></i><span></span></span><span class="st"></span><div class="bar"><i></i></div>';
+      el.querySelector(".nm span").textContent = t.name;
+      el.querySelector(".st").textContent = "المحطة: " + STATIONS[t.pos].n + " (" + (t.pos + 1) + " من " + N + ")";
+      el.querySelector(".bar i").style.width = (t.pos / (N - 1) * 100) + "%";
+      box.appendChild(el);
+    });
+    drawBtn.textContent = "دور " + teams[turn].name + " - اختر مستوى السؤال";
+  }
+
+  function startGame() {
+    teams = [];
+    for (var i = 0; i < cfg.teams; i++) { teams.push({ name: (names[i] || "").trim() || NAMES[i], pos: 0, px: tx(i, 0), tx: tx(i, 0), moving: false }); }
+    turn = 0; busy = false; over = false; pending = null; jerC = 0; seaO = 0; jorO = 0; cam = 0;
+    decks = { 1: [], 2: [], 3: [] };
+    $("setup").hidden = true; $("play").hidden = false; mode = "play";
+    lvov.hidden = qov.hidden = wov.hidden = true; app.inert = false;
+    say("الرحلة بدأت من أرض مصر. حظ سعيد!", "ev"); hud(); drawBtn.disabled = false; window.scrollTo(0, 0); drawBtn.focus();
+  }
+
+  function openLevels() {
+    if (busy || mode !== "play") { return; }
+    busy = true; drawBtn.disabled = true;
+    var h = '<h2>اختار مستوى السؤال</h2><div class="who"><i class="dot" style="--tc:' + COL[turn] + '"></i>' + esc(teams[turn].name) + '</div><div class="levels">';
+    [1, 2, 3].forEach(function (l) {
+      h += '<button type="button" class="lv" data-l="' + l + '" style="--lc:' + LV[l].c + '"><b>' + LV[l].n + '</b><span>اضغط ' + l + '</span><em>+' + LV[l].s + ' ' + (LV[l].s === 1 ? "خطوة" : LV[l].s === 2 ? "خطوتين" : "3 خطوات") + '</em></button>';
+    });
+    lvcard.innerHTML = h + '</div>'; lvov.hidden = false; app.inert = true; openedAt = Date.now(); lvcard.focus();
+  }
+  function pickLevel(l) {
+    lvov.hidden = true; sfx.pick(); curLevel = l;
+    if (!decks[l].length) { decks[l] = shuffle(QS.map(function (q, i) { return q.l === l ? i : -1; }).filter(function (i) { return i >= 0; })); }
+    cur = QS[decks[l].pop()]; openQ();
+  }
+
+  function openQ() {
+    stage = 1; openedAt = Date.now();
+    qcard.innerHTML =
+      '<div class="qtop"><span class="tag" style="--lc:' + LV[curLevel].c + '">' + LV[curLevel].n + '</span><span class="who"><i class="dot" style="--tc:' + COL[turn] + '"></i>' + esc(teams[turn].name) + '</span>' +
+      '<div class="timer" id="timer"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="rbg" cx="30" cy="30" r="26"/><circle class="rfg" id="rfg" cx="30" cy="30" r="26" stroke-dasharray="' + RING + '" stroke-dashoffset="0"/></svg><b id="tnum">' + cfg.secs + '</b></div></div>' +
+      '<p class="qtext">' + cur.q + '</p>' +
+      '<div class="answer" id="ans" hidden><span class="l">الإجابة</span><p class="a">' + cur.a + '</p><span class="r">المرجع: ' + cur.r + '</span></div>' +
+      '<div class="row" id="a1"><span class="hint" id="qh">اضغط <kbd>Enter</kbd> لإظهار الإجابة</span><button type="button" class="btn" data-a="reveal">أظهر الإجابة</button></div>' +
+      '<div class="judge" id="a2" hidden><button type="button" class="btn good" data-a="good">صحيحة <kbd>1</kbd></button><button type="button" class="btn bad" data-a="bad">خاطئة <kbd>2</kbd></button></div>';
+    qov.hidden = false; app.inert = true; qcard.focus(); startTimer();
+  }
+  function startTimer() {
+    stopTimer(); left = cfg.secs; lastTick = -1; paintTimer();
+    timerId = setInterval(function () { left = Math.max(0, left - 0.1); paintTimer(); if (left <= 0) { stopTimer(); sfx.bad(); } }, 100);
+  }
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  function paintTimer() {
+    var fg = $("rfg"), n = $("tnum"), tm = $("timer"); if (!fg || !n || !tm) { return; }
+    fg.style.strokeDashoffset = String(RING * (1 - left / cfg.secs)); n.textContent = String(Math.ceil(left)); tm.classList.toggle("low", left <= 5);
+    var s = Math.ceil(left); if (left > 0 && left <= 3 && s !== lastTick) { lastTick = s; sfx.tick(); }
+    if (left <= 0 && stage === 1) { var h = $("qh"); if (h) { h.innerHTML = "انتهى الوقت! اضغط <kbd>Enter</kbd> لإظهار الإجابة"; } }
+  }
+  function reveal() { if (stage !== 1) { return; } stage = 2; stopTimer(); $("ans").hidden = false; $("a1").hidden = true; $("a2").hidden = false; qcard.focus(); }
+  function judge(ok) { if (stage !== 2) { return; } stage = 0; qov.hidden = true; app.inert = false; resolve(ok); }
+
+  function endTurn() { turn = (turn + 1) % teams.length; hud(); busy = false; drawBtn.disabled = false; drawBtn.focus(); }
+  function moveTo(t, i, pos, cb) { t.pos = pos; t.tx = tx(i, pos); hud(); pending = cb; }
+  function burst(t) { spawn(t.px, GY - 30, 40, "#F2B84B", 160); spawn(t.px, GY - 30, 20, "#FFFFFF", 120); }
+
+  function resolve(ok) {
+    var t = teams[turn], i = turn;
+    if (!ok) { sfx.bad(); say("إجابة خاطئة. " + t.name + " يفضل في " + STATIONS[t.pos].n + ".", "no"); setTimeout(endTurn, 1200); return; }
+    var np = Math.min(N - 1, t.pos + LV[curLevel].s);
+    sfx.good(); say("صح! " + t.name + " يتقدم " + LV[curLevel].s + " نحو " + STATIONS[np].n, "ok");
+    moveTo(t, i, np, function () {
+      burst(t);
+      if (t.pos >= N - 1) { win(i); return; }
+      var ev = STATIONS[t.pos];
+      if (ev.ev) {
+        sfx.ev(); say(ev.n + ": " + ev.evt, "ev");
+        var p2 = clamp(t.pos + ev.ev, 0, N - 1);
+        setTimeout(function () { moveTo(t, i, p2, function () { if (t.pos >= N - 1) { win(i); } else { endTurn(); } }); }, 1500);
+      } else { endTurn(); }
+    });
+  }
+
+  function win(i) {
+    over = true; flash = 1; sfx.horn(); jerC = 0;
+    setTimeout(function () { confetti(); }, 1600);
+    setTimeout(function () {
+      wcard.innerHTML = '<h2>' + esc(teams[i].name) + ' وصل أسوار أريحا!</h2><p>وسقطت الأسوار أمام الشعب. نهاية رحلة الخروج والفوز لهذا الفريق. تهانينا!</p>' +
+        '<div class="judge"><button type="button" class="btn" data-w="again">العب تاني</button><button type="button" class="btn ghost" data-w="setup">تغيير الإعدادات</button></div>';
+      wov.hidden = false; app.inert = true; wcard.querySelector(".btn").focus();
+    }, 3600);
+  }
+
+  /* ---------- events ---------- */
+  lvcard.addEventListener("click", function (e) { var b = e.target.closest("[data-l]"); if (b) { pickLevel(Number(b.dataset.l)); } });
+  qcard.addEventListener("click", function (e) { var b = e.target.closest("[data-a]"); if (!b) { return; } var a = b.dataset.a; if (a === "reveal") { reveal(); } else { judge(a === "good"); } });
+  wcard.addEventListener("click", function (e) { var b = e.target.closest("[data-w]"); if (!b) { return; } wov.hidden = true; if (b.dataset.w === "again") { startGame(); } else { showSetup(); } });
+  drawBtn.addEventListener("click", openLevels);
+  $("start").addEventListener("click", startGame);
+  $("sound").addEventListener("click", function () { cfg.sound = !cfg.sound; this.textContent = "الصوت: " + (cfg.sound ? "شغال" : "متوقف"); });
+  $("back").addEventListener("click", function () {
+    var b = this;
+    if (backTimer) { clearTimeout(backTimer); backTimer = null; b.textContent = "الإعدادات"; showSetup(); return; }
+    b.textContent = "اضغط تاني للتأكيد"; backTimer = setTimeout(function () { backTimer = null; b.textContent = "الإعدادات"; }, 3000);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.repeat) { return; }
+    var tag = e.target && e.target.tagName;
+    if (!lvov.hidden) { if (e.key === "1" || e.key === "2" || e.key === "3") { pickLevel(Number(e.key)); } return; }
+    if (!qov.hidden) {
+      if (e.key === "Enter" && tag !== "BUTTON") { e.preventDefault(); if (Date.now() - openedAt > 300) { reveal(); } }
+      else if (e.key === "1") { judge(true); } else if (e.key === "2") { judge(false); }
+      return;
+    }
+    if (!wov.hidden) { return; }
+    if (mode === "play" && e.key === "Enter" && tag !== "BUTTON" && tag !== "INPUT" && !busy) { e.preventDefault(); openLevels(); }
+  });
+
+  seg("seg-teams", "teams", renderNames); seg("seg-secs", "secs"); renderNames();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
